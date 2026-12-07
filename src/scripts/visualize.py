@@ -37,9 +37,15 @@ def save_predictions(model, dataloader, device, output_dir, num_samples=8, thres
                 img  = np.clip(img * std + mean, 0, 1)
 
                 fig, axes = plt.subplots(1, 3, figsize=(12, 4))
-                axes[0].imshow(img);axes[0].set_title("Image"); axes[0].axis("off")
-                axes[1].imshow(mask, cmap="gray"); axes[1].set_title("Ground Truth"); axes[1].axis("off")
-                axes[2].imshow(pred, cmap="gray"); axes[2].set_title("Prediction"); axes[2].axis("off")
+                axes[0].imshow(img)
+                axes[0].set_title("Image")
+                axes[0].axis("off")
+                axes[1].imshow(mask, cmap="gray")
+                axes[1].set_title("Ground Truth")
+                axes[1].axis("off")
+                axes[2].imshow(pred, cmap="gray")
+                axes[2].set_title("Prediction")
+                axes[2].axis("off")
 
                 out_path = output_dir / f"sample_{count:04d}.png"
                 plt.tight_layout()

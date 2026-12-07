@@ -11,7 +11,6 @@ Usage:
 """
 
 import argparse
-import os
 import sys
 import yaml
 import mlflow
@@ -20,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from train import run_training, _noop
+from train import run_training
 
 
 # Optuna objective

@@ -17,7 +17,6 @@ Run in production (on EC2):
     uvicorn api.main:app --host 0.0.0.0 --port 8000
 """
 
-import io
 import os
 import base64
 import logging

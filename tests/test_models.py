@@ -8,6 +8,7 @@ Checks:
   - Models are in the right mode (train/eval)
 """
 
+import numpy as np
 import pytest
 import torch
 from src.models.UNet.unet import UNet
@@ -108,7 +109,6 @@ class TestSegNet:
         assert torch.isfinite(out).all(), "SegNet output contains NaN or Inf"
 
     def test_gradients_flow(self, segnet, batch_images):
-        import numpy as np
         out  = segnet(batch_images)
         loss = out.mean()
         loss.backward()
@@ -138,8 +138,6 @@ class TestSegNet:
 # ---------------------------------------------------------------------------
 # Shared / comparative
 # ---------------------------------------------------------------------------
-
-import numpy as np
 
 def test_both_models_produce_different_outputs(batch_images):
     """Sanity check: UNet and SegNet should not produce identical logits."""

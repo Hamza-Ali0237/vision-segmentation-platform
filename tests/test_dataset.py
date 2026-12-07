@@ -5,9 +5,7 @@ All tests use synthetic PNG files written to a temp directory — no real
 dataset needed.
 """
 
-import pytest
 import torch
-from torch.utils.data import DataLoader
 
 from src.data.dataset_class import SegmentationDataset
 from src.data.augmentation import get_transforms

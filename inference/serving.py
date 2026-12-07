@@ -1,10 +1,6 @@
-import io
 import json
 import logging
-import os
 import flask
-import torch
-from PIL import Image
 
 logger = logging.getLogger(__name__)
 app = flask.Flask(__name__)

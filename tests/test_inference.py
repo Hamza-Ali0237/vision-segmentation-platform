@@ -9,7 +9,6 @@ import io
 import json
 import base64
 import pytest
-import torch
 import numpy as np
 from PIL import Image
 

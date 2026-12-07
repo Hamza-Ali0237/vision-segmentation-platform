@@ -7,10 +7,9 @@ is needed. The SageMaker client is mocked out entirely.
 
 import base64
 import io
-import json
 import numpy as np
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -57,7 +56,6 @@ def client():
     TestClient with SageMakerClient fully mocked so tests don't need
     real AWS credentials or a live endpoint.
     """
-    import api.main  # ensure module is loaded before patch targets it
 
     with patch("api.main.sm_client") as mock_sm:
         mock_sm.predict.side_effect = mock_predict
@@ -79,7 +77,7 @@ class TestRoot:
         assert resp.status_code == 200
 
     def test_contains_docs_link(self, client):
-        body = resp = client.get("/").json()
+        body = client.get("/").json()
         assert "docs" in body
 
 

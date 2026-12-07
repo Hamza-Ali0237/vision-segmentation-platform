@@ -1,5 +1,4 @@
 import torch
-import torchmetrics
 
 
 def validate_one_epoch(model, dataloader, criterion, metrics, device):

@@ -13,7 +13,7 @@ Endpoints:
 Run locally (for dev/testing without a real SageMaker endpoint):
     uvicorn api.main:app --reload --port 8000
 
-Run in production (on EC2):
+Run on a server:
     uvicorn api.main:app --host 0.0.0.0 --port 8000
 """
 
@@ -41,15 +41,15 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title="Vision Segmentation Platform API",
     description=(
-        "REST API for chest X-ray segmentation using UNet and SegNet. "
-        "Models are served via AWS SageMaker endpoints."
+        "Lung segmentation on chest X-rays with UNet and SegNet. Research demo, not a clinical tool. "
+        "Reference code that forwards to a SageMaker endpoint, none is currently deployed."
     ),
     version="1.0.0",
     docs_url="/docs",       # Swagger UI
     redoc_url="/redoc",     # ReDoc UI
 )
 
-# Allow all origins for now — tighten this in production
+# Allow all origins for now, tighten this before exposing the service
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

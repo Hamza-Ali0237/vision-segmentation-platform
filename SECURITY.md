@@ -21,9 +21,9 @@ You can expect an acknowledgement within 48 hours and a resolution plan within 7
 
 ## Credential Safety
 
-This project interacts with AWS services. Keep the following in mind:
+The AWS code in this repository is for reference and is not currently deployed. If you use it:
 
-- **Never commit real credentials.** `training/configs/base.yaml` is git-ignored for this reason.
-- Use IAM roles with least-privilege permissions — the README documents the minimum required policies.
+- **Never commit real credentials.** `training/configs/base.yaml` is tracked and holds placeholders only.
+- If you run the AWS reference code, use IAM roles with least-privilege permissions.
 - Rotate credentials immediately if you suspect they have been exposed.
-- Always delete SageMaker endpoints when not in use to limit exposure and cost.
+- Delete SageMaker endpoints when they are not in use.

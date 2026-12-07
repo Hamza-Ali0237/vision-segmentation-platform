@@ -154,3 +154,11 @@ def test_both_models_produce_different_outputs(batch_images):
     # If shapes differ the assertion is trivially True
     if out_u.shape == out_s.shape:
         assert not torch.allclose(out_u, out_s, atol=1e-3)
+
+@pytest.mark.parametrize("model_class", [UNet, SegNet])
+def test_logits_can_be_negative(model_class):
+    torch.manual_seed(0)
+    model = UNet() if model_class is UNet else SegNet(num_classes=1)
+    with torch.no_grad():
+        out = model(torch.randn(2, 3, 64, 64))
+    assert out.min() < 0, "output looks clamped, expected raw logits"

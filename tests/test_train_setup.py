@@ -119,6 +119,30 @@ class TestTrainOneEpoch:
             f"Loss did not decrease: {losses[0]:.4f} → {losses[-1]:.4f}"
 
 
+@pytest.mark.parametrize("arch", ["unet", "segnet"])
+def test_overfits_tiny_batch(arch, config, device):
+    """Both models should learn a single small batch with a background region."""
+    torch.manual_seed(0)
+    masks = torch.zeros(2, 1, 32, 32)
+    masks[:, :, 8:24, 8:24] = 1
+    images = masks.repeat(1, 3, 1, 1) + 0.1 * torch.randn(2, 3, 32, 32)
+
+    model     = build_model(arch, config).to(device)
+    criterion = DiceBCELoss()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+
+    model.train()
+    losses = []
+    for _ in range(15):
+        optimizer.zero_grad()
+        loss = criterion(model(images), masks)
+        loss.backward()
+        optimizer.step()
+        losses.append(loss.item())
+
+    assert losses[-1] < 0.7 * losses[0], f"{losses[0]:.3f} -> {losses[-1]:.3f}"
+
+
 # ---------------------------------------------------------------------------
 # Validate loop
 # ---------------------------------------------------------------------------

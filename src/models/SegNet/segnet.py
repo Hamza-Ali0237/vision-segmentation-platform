@@ -20,7 +20,7 @@ class SegNet(nn.Module):
 
         self.dec3 = Decoder(128, 128, num_conv_layers_dec[0])
         self.dec2 = Decoder(128, 64, num_conv_layers_dec[1])
-        self.dec1 = Decoder(64, num_classes, num_conv_layers_dec[2])
+        self.dec1 = Decoder(64, num_classes, num_conv_layers_dec[2], is_output=True)
 
 
 

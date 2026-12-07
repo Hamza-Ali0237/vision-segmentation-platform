@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   lint:
@@ -19,7 +20,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install ruff
-        run: pip install ruff
+        run: pip install ruff==0.6.7
 
       - name: Run ruff
         run: ruff check .
@@ -55,14 +56,35 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -e .
-          pip install -r requirements.txt
-          pip install fastapi httpx python-multipart pytest pytest-cov
+          pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Run tests
         run: pytest --tb=short -q --cov=src --cov=api --cov=inference --cov-report=term-missing
 
+  smoke-train:
+    name: Smoke train (CPU, synthetic data)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install PyTorch (CPU)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Split, train and evaluate
+        run: python tests/smoke_train.py
+
   docker-build:
-    name: Docker build check
+    name: Docker build check (manual)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:

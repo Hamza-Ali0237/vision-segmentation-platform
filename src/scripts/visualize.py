@@ -4,6 +4,7 @@ import matplotlib
 matplotlib.use("Agg") # no display needed, works inside Docker / SageMaker
 import matplotlib.pyplot as plt
 from pathlib import Path
+from PIL import Image
 
 
 def save_predictions(model, dataloader, device, output_dir, num_samples=8, threshold=0.5):
@@ -52,3 +53,10 @@ def save_predictions(model, dataloader, device, output_dir, num_samples=8, thres
                 break
 
     return saved_paths
+
+
+def overlay(image: Image.Image, mask: np.ndarray, color=(255, 0, 0), alpha=0.35) -> Image.Image:
+    """Tint the pixels of `image` where the boolean `mask` (same size) is true."""
+    out = np.array(image.convert("RGB"), dtype=np.float32)
+    out[mask] = (1 - alpha) * out[mask] + alpha * np.array(color, dtype=np.float32)
+    return Image.fromarray(out.astype(np.uint8))

@@ -5,16 +5,16 @@ All fixtures are CPU-only and use tiny tensors / synthetic data so they
 run in seconds with no GPU and no real dataset required.
 """
 
-import os
 import sys
 import pytest
 import torch
-import numpy as np
-from PIL import Image
 from pathlib import Path
 
 # Make sure src/ is importable when running pytest from repo root
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.data.splits import make_splits, save_splits  # noqa: E402
+from tests.synthetic import write_dataset  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -30,6 +30,7 @@ def config():
             "data_dir":   "/tmp/test_data",
             "model_dir":  "/tmp/test_models",
             "output_dir": "/tmp/test_output",
+            "splits_file": "/tmp/test_output/splits.json",
         },
         "data": {
             "image_size":  64,   # tiny — keeps tests fast
@@ -96,25 +97,15 @@ def batch_masks():
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def synthetic_dataset_dirs(tmp_path):
+def synthetic_dataset_dirs(tmp_path, config):
     """
-    Creates a tiny synthetic image/mask dataset on disk.
+    Creates a tiny synthetic dataset and split file on disk.
     Returns (images_dir, masks_dir).
     """
-    images_dir = tmp_path / "images"
-    masks_dir  = tmp_path / "masks"
-    images_dir.mkdir()
-    masks_dir.mkdir()
-
-    for i in range(6):   # 6 samples → 4 train / 1 val / 1 test
-        fname = f"sample_{i:04d}.png"
-
-        # Random RGB image
-        img_arr = np.random.randint(0, 255, (64, 64, 3), dtype=np.uint8)
-        Image.fromarray(img_arr).save(images_dir / fname)
-
-        # Binary mask
-        mask_arr = (np.random.rand(64, 64) > 0.5).astype(np.uint8) * 255
-        Image.fromarray(mask_arr, mode="L").save(masks_dir / fname)
-
-    return str(images_dir), str(masks_dir)
+    images_dir, masks_dir, metadata = write_dataset(tmp_path / "data", n=40)
+    config["paths"]["splits_file"] = str(tmp_path / "splits.json")
+    save_splits(
+        make_splits(images_dir, masks_dir, metadata, seed=42),
+        config["paths"]["splits_file"],
+    )
+    return images_dir, masks_dir

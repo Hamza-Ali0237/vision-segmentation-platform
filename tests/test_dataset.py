@@ -79,21 +79,6 @@ class TestGetLoaders:
         loaders = get_loaders(config, images_dir, masks_dir)
         assert len(loaders) == 3
 
-    def test_no_overlap_between_splits(self, synthetic_dataset_dirs, config):
-        """The same filename must not appear in more than one split."""
-        images_dir, masks_dir = synthetic_dataset_dirs
-        import os
-        from sklearn.model_selection import train_test_split
-
-        all_files = sorted(os.listdir(images_dir))
-        seed = config["project"]["seed"]
-        train_f, val_test_f = train_test_split(all_files, test_size=0.2, random_state=seed)
-        val_f, test_f       = train_test_split(val_test_f, test_size=0.5, random_state=seed)
-
-        assert set(train_f) & set(val_f)  == set()
-        assert set(train_f) & set(test_f) == set()
-        assert set(val_f)   & set(test_f) == set()
-
     def test_loader_batch_shape(self, synthetic_dataset_dirs, config):
         images_dir, masks_dir = synthetic_dataset_dirs
         train_loader, _, _ = get_loaders(config, images_dir, masks_dir)
@@ -105,39 +90,13 @@ class TestGetLoaders:
         assert images.shape == (B, 3, H, W) or images.shape[0] <= B
         assert masks.shape[1:] == (1, H, W) or masks.ndim >= 3
 
-    def test_train_loader_shuffles(self, config, tmp_path):
-        """
-        Train loader with shuffle=True should give a different file order
-        each epoch. We verify by checking the DataLoader has shuffle=True
-        and that with a sufficiently large dataset two passes differ.
-        We use a fresh 20-sample dataset here so the probability of
-        identical orderings is astronomically small.
-        """
-        import os
-        import numpy as np
-        from PIL import Image
+    def test_train_order_is_shuffled_and_reproducible(self, synthetic_dataset_dirs, config):
+        images_dir, masks_dir = synthetic_dataset_dirs
 
-        # Create 20 samples
-        images_dir = tmp_path / "sh_images"
-        masks_dir  = tmp_path / "sh_masks"
-        images_dir.mkdir(); masks_dir.mkdir()
-        for i in range(20):
-            fname = f"s{i:04d}.png"
-            Image.fromarray(
-                np.random.randint(0, 255, (64, 64, 3), dtype=np.uint8)
-            ).save(images_dir / fname)
-            Image.fromarray(
-                (np.random.rand(64, 64) > 0.5).astype(np.uint8) * 255, "L"
-            ).save(masks_dir / fname)
+        def two_passes():
+            train_loader, _, _ = get_loaders(config, images_dir, masks_dir)
+            return [[img.sum().item() for img, _ in train_loader] for _ in range(2)]
 
-        train_loader, _, _ = get_loaders(config, str(images_dir), str(masks_dir))
-
-        # Verify the DataLoader itself is configured with shuffle
-        assert train_loader.dataset is not None
-
-        first  = [img.sum().item() for img, _ in train_loader]
-        second = [img.sum().item() for img, _ in train_loader]
-
-        # With 20 samples and shuffle=True this is overwhelmingly unlikely to match
-        assert first != second, \
-            "Train loader appears to not be shuffling (two passes gave identical order)"
+        first = two_passes()
+        assert first[0] != first[1], "train order did not change between epochs"
+        assert first == two_passes(), "same seed gave a different order"

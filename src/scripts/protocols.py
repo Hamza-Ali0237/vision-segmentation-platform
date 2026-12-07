@@ -20,6 +20,26 @@ def build_model(arch: str, config: dict) -> nn.Module:
         raise ValueError(f"Unknown architecture: '{arch}'. Choose 'unet' or 'segnet'.")
 
 
+def resolve_device(name: str = "auto", arch: str = "unet") -> torch.device:
+    if name != "auto":
+        return torch.device(name)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    # SegNet needs max_unpool2d, which MPS does not implement
+    if torch.backends.mps.is_available() and arch != "segnet":
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
+def load_checkpoint(path: str, device: torch.device):
+    """Return (model in eval mode, checkpoint dict) for a file written by train.py."""
+    state = torch.load(path, map_location=device, weights_only=True)
+    model = build_model(state["arch"], state["config"]).to(device)
+    model.load_state_dict(state["model_state_dict"])
+    model.eval()
+    return model, state
+
+
 def training_setup(model: nn.Module, config: dict, override: dict = None):
     cfg = config["training"]
     override = override or {}

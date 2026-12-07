@@ -1,24 +1,13 @@
 """
-Main training entrypoint — works both locally and as a SageMaker Training Job.
+Training entrypoint.
 
-SageMaker injects:
-  - data         → /opt/ml/input/data/training/
-  - model saves  → /opt/ml/model/
-  - output/logs  → /opt/ml/output/
+Usage:
+    python train.py --arch unet \
+                    --images-dir <images> --masks-dir <masks> \
+                    --splits outputs/splits.json
 
-MLflow artifacts (checkpoints, config, visualisations) are uploaded to S3
-via the artifact_location in base.yaml.  The SQLite tracking DB is written
-locally then copied to S3 at the end of the run so you can inspect it later
-with `mlflow ui --backend-store-uri s3://bucket/mlflow-db/`.
-
-Usage (local):
-    python train.py --config training/configs/base.yaml \
-                    --arch unet \
-                    --images-dir data/images \
-                    --masks-dir  data/masks
-
-Usage (SageMaker): set via hyperparameters in aws/train_job.py — SageMaker
-passes them as CLI args automatically.
+The split file comes from `python -m src.data.splits`. The best checkpoint is
+chosen by validation loss and is the one scored on the test set.
 """
 
 import os
@@ -37,7 +26,7 @@ from contextlib import contextmanager
 sys.path.insert(0, str(Path(__file__).parent))
 
 from src.data.loaders import get_loaders
-from src.scripts.protocols import build_model, training_setup
+from src.scripts.protocols import build_model, resolve_device, training_setup
 from src.scripts.metrics import get_metrics
 from src.scripts.train_logic import train_one_epoch
 from src.scripts.validate import validate_one_epoch
@@ -57,14 +46,6 @@ def set_seed(seed: int):
     torch.backends.cudnn.benchmark = False
 
 
-def get_device() -> torch.device:
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
-
-
 def save_checkpoint(state: dict, path: str):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     torch.save(state, path)
@@ -81,10 +62,12 @@ def run_training(
     masks_dir: str,
     override: dict = None,
     mlflow_run=None,
+    device: str = "auto",
+    run_test: bool = True,
 ) -> float:
     override = override or {}
     set_seed(config["project"]["seed"])
-    device = get_device()
+    device = resolve_device(device, arch)
 
     cfg = yaml.safe_load(yaml.dump(config))
     for k, v in override.items():
@@ -131,11 +114,11 @@ def run_training(
             "augmentation":  cfg["augmentation"]["apply"],
             **override,
         })
-        mlflow.log_artifact("training/configs/base.yaml", artifact_path="config")
+        mlflow.log_dict(cfg, "config/config.yaml")
 
         best_val_loss = float("inf")
         patience_counter = 0
-        early_stop_patience = cfg["training"].get("early_stopping_patience", 15)
+        early_stop_patience = cfg["training"].get("early_stopping_patience")  # None = off
 
         for epoch in range(1, cfg["training"]["epochs"] + 1):
             train_loss, train_metrics = train_one_epoch(
@@ -187,32 +170,39 @@ def run_training(
                 mlflow.log_metric("best_val_loss", best_val_loss, step=epoch)
             else:
                 patience_counter += 1
-                if patience_counter >= early_stop_patience:
+                if early_stop_patience and patience_counter >= early_stop_patience:
                     print(f"Early stopping triggered after {epoch} epochs.")
                     break
 
-        if os.path.exists(ckpt_path):
-            mlflow.log_artifact(ckpt_path, artifact_path="checkpoints")
+        if best_val_loss == float("inf"):
+            raise RuntimeError("validation loss never improved, no checkpoint was saved")
+        mlflow.log_artifact(ckpt_path, artifact_path="checkpoints")
+
+        # everything below uses the best checkpoint, not the last epoch
+        best = torch.load(ckpt_path, map_location=device, weights_only=True)
+        model.load_state_dict(best["model_state_dict"])
+        print(f"\nLoaded best checkpoint from epoch {best['epoch']}")
 
         vis_paths = save_predictions(model, val_loader, device, vis_dir, num_samples=8)
         for vp in vis_paths:
             mlflow.log_artifact(vp, artifact_path="visualisations")
 
-        test_loss, test_metrics = validate_one_epoch(
-            model, test_loader, criterion, metrics, device
-        )
-        mlflow.log_metrics(
-            {
-                "test_loss": test_loss,
-                "test_dice": test_metrics.get("dice_score", 0),
-                "test_miou": test_metrics.get("miou", 0),
-            }
-        )
-        print(
-            f"\nTest results — loss={test_loss:.4f}  "
-            f"dice={test_metrics.get('dice_score', 0):.4f}  "
-            f"miou={test_metrics.get('miou', 0):.4f}"
-        )
+        if run_test:
+            test_loss, test_metrics = validate_one_epoch(
+                model, test_loader, criterion, metrics, device
+            )
+            mlflow.log_metrics(
+                {
+                    "test_loss": test_loss,
+                    "test_dice": test_metrics.get("dice_score", 0),
+                    "test_miou": test_metrics.get("miou", 0),
+                }
+            )
+            print(
+                f"Test results: loss={test_loss:.4f}  "
+                f"dice={test_metrics.get('dice_score', 0):.4f}  "
+                f"miou={test_metrics.get('miou', 0):.4f}"
+            )
 
     return best_val_loss
 
@@ -236,6 +226,8 @@ def parse_args():
     parser.add_argument("--arch",       default=None)   # no choices — avoids rejection of valid values
     parser.add_argument("--images-dir", default=None)
     parser.add_argument("--masks-dir",  default=None)
+    parser.add_argument("--splits",     default=None, help="split file (default: paths.splits_file)")
+    parser.add_argument("--device",     default="auto", choices=["auto", "cpu", "cuda", "mps"])
     parser.add_argument("--epochs",     type=str, default=None)
     parser.add_argument("--batch-size", type=str, default=None)
     parser.add_argument("--lr",         type=str, default=None)
@@ -263,21 +255,24 @@ def main():
     # arch resolution: CLI arg → SM_HP_ARCH env var → MODEL_ARCH env var → default "unet"
     arch = args.arch or os.environ.get("SM_HP_ARCH") or os.environ.get("MODEL_ARCH") or "unet"
 
+    if args.splits:
+        config["paths"]["splits_file"] = args.splits
+    # set by SageMaker inside its training container
+    config["paths"]["model_dir"] = os.environ.get("SM_MODEL_DIR", config["paths"]["model_dir"])
+
     data_root  = config["paths"]["data_dir"]
     images_dir = args.images_dir or os.environ.get("SM_CHANNEL_TRAINING",
                     os.path.join(data_root, "images"))
     masks_dir  = args.masks_dir  or os.path.join(
                     os.path.dirname(images_dir), "masks")
 
-    mlflow_cfg        = config.get("mlflow", {})
-    artifact_location = mlflow_cfg.get("artifact_location", "")
-    if artifact_location:
+    if "MLFLOW_TRACKING_URI" not in os.environ:
         mlflow.set_tracking_uri("sqlite:///mlflow.db")
 
     archs = config["model"]["architectures"] if arch == "all" else [arch]
 
     for a in archs:
-        run_training(config, a, images_dir, masks_dir)
+        run_training(config, a, images_dir, masks_dir, device=args.device)
 
     if os.path.exists("mlflow.db"):
         if os.path.exists("/opt/ml/output"):

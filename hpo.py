@@ -65,6 +65,7 @@ def make_objective(config: dict, arch: str, images_dir: str, masks_dir: str, par
                 masks_dir=masks_dir,
                 override=override,
                 mlflow_run=mlflow.active_run(),
+                run_test=False,   # keep the test set out of the search
             )
             mlflow.log_metric("val_loss", val_loss)
 

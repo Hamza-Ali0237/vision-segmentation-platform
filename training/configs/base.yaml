@@ -3,10 +3,10 @@ project:
   seed: 42
 
 paths:
-  # SageMaker mounts S3 data here automatically during training jobs
-  data_dir: "/opt/ml/input/data/training"
-  model_dir: "/opt/ml/model"
-  output_dir: "/opt/ml/output"
+  data_dir: "data"
+  model_dir: "outputs/models"
+  output_dir: "outputs"
+  splits_file: "outputs/splits.json"   # written by: python -m src.data.splits
 
 data:
   image_size: 256
@@ -18,7 +18,7 @@ model:
   num_classes: 1
 
 training:
-  epochs: 15
+  epochs: 30                    # same budget for both models
   batch_size: 8
   learning_rate: 1e-4
   weight_decay: 1e-4
@@ -27,7 +27,7 @@ training:
   weight_dice: 1.0
   lr_patience: 10
   lr_factor: 0.1
-  early_stopping_patience: 15
+  early_stopping_patience: null   # off; best checkpoint is picked by val loss
   metrics:
     - "dice_score"
     - "miou"
@@ -37,11 +37,8 @@ augmentation:
   rotate_limit: 10
 
 mlflow:
-  # Points to S3 — artifacts (checkpoints, configs) are stored there.
-  # The tracking URI uses a local SQLite file that gets synced to S3 at end of job.
-  # Set MLFLOW_TRACKING_URI env var to override (e.g. for a remote server later).
+  # tracked in ./mlflow.db unless MLFLOW_TRACKING_URI is set
   experiment_name: "cxr-segmentation"
-  artifact_location: "s3://your-bucket-name/mlflow-artifacts"
 
 optuna:
   n_trials: 5
@@ -55,6 +52,7 @@ optuna:
     batch_size: [4, 8, 16]
     lr_patience: [5, 10, 15]
 
+# only used by the reference scripts in aws/
 aws:
   region: "us-east-1"
   bucket: "your-bucket-name"   # create this bucket in S3 and paste the name here

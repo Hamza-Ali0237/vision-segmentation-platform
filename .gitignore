@@ -1,7 +1,6 @@
 .DS_Store
 /.vscode
 README-DEV.md
-base.yaml
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.pyc
@@ -190,9 +189,15 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
-training/configs/base.yaml
-model_unet.tar.gz
-model_unet_extracted/best_unet.pth
 /outputs
-/.claude/worktrees/competent-albattani-a97d2b
 /model_segnet_extracted
+
+# data, weights and run outputs
+/data/
+*.pth
+*.onnx
+*.tar.gz
+model_unet_extracted/
+mlflow.db
+mlruns/
+optuna_*.db

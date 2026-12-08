@@ -40,15 +40,20 @@ How to read this:
 - The test set is only 71 images from two hospitals, with no external validation.
 - The masks are lung masks, not tuberculosis lesion masks.
 
-Models were trained on a single T4 GPU. Trained weights are not included in this repository for now. To reproduce them, follow the steps below: make the split, train with `train.py`, then score with `evaluate.py`. Expect small differences between runs and hardware.
+Models were trained on a single T4 GPU. Trained weights are not included in this repository for now. To reproduce them, follow the steps below: use the committed split, train with `train.py`, then score with `evaluate.py`. Expect small differences between runs and hardware.
 
 More detail is in [MODEL_CARD.md](MODEL_CARD.md) and [DECISIONS.md](DECISIONS.md).
 
 ## Dataset
 
-704 images with lung masks: 566 from the Shenzhen set and 138 from the Montgomery set. Downloaded from the Kaggle repack [iamtapendu/chest-x-ray-lungs-segmentation](https://www.kaggle.com/datasets/iamtapendu/chest-x-ray-lungs-segmentation). The data is not included in this repository.
+704 frontal chest X-rays with lung masks: 566 from the Shenzhen set and 138 from the Montgomery set. The data is not included in this repository.
 
-The original sets are published by the U.S. National Library of Medicine (National Institutes of Health, Bethesda, MD, USA). Montgomery comes from the Montgomery County, Maryland, tuberculosis screening program. Shenzhen comes from Shenzhen No. 3 People's Hospital, China.
+1. **Original sources**, published by the U.S. National Library of Medicine (National Institutes of Health, Bethesda, MD, USA):
+   - Montgomery County set, from the tuberculosis screening program of Montgomery County, Maryland ([NLM readme](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Montgomery-County-CXR-Set/MontgomerySet/NLM-MontgomeryCXRSet-ReadMe.pdf))
+   - Shenzhen set, from Shenzhen No. 3 People's Hospital, China ([NLM readme](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/NLM-ChinaCXRSet-ReadMe.docx))
+2. **Kaggle repack** of both sets: [iamtapendu/chest-x-ray-lungs-segmentation](https://www.kaggle.com/datasets/iamtapendu/chest-x-ray-lungs-segmentation)
+
+**The experiments here used the Kaggle repack**, not a download from the original sources.
 
 NLM released lung masks for the Montgomery set only. [Stirenko et al.](https://arxiv.org/abs/1803.01199) describe Shenzhen lung masks made at Igor Sikorsky Kyiv Polytechnic Institute and released under CC BY-NC-SA 4.0. The repack has the same number of Shenzhen images (566), but its mask files have not been compared with that release.
 
@@ -96,15 +101,24 @@ data/
 
 An image is used only if a mask with the same file name exists.
 
+[`splits.json`](splits.json) is the split used for the results above: 563 training, 70 validation and 71 test images, listed by the repack's file names. Copy it to where the commands expect it:
+
 ```bash
 IMAGES=data/Chest-X-Ray/Chest-X-Ray/image
 MASKS=data/Chest-X-Ray/Chest-X-Ray/mask
 
+mkdir -p outputs
+cp splits.json outputs/splits.json
+```
+
+The same file can be rebuilt from the data with seed 42:
+
+```bash
 python -m src.data.splits --images-dir $IMAGES --masks-dir $MASKS \
   --metadata data/MetaData.csv --out outputs/splits.json
 ```
 
-This writes about 563 training, 70 validation and 71 test images. An existing split file is never overwritten. The dataset has one image per id and no other patient identifier.
+An existing split file is never overwritten. The dataset has one image per id and no other patient identifier.
 
 ## Train
 
@@ -185,6 +199,7 @@ The FastAPI app starts locally (`uvicorn api.main:app`), but its prediction rout
 ## Project layout
 
 ```
+splits.json     train, validation and test file names
 src/            data loading and splitting, models, loss, metrics, training loops
 training/       base.yaml
 train.py        training entrypoint

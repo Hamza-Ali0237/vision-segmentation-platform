@@ -2,7 +2,7 @@
 
 ## Fixed, group-aware split
 
-The split is made once by `src/data/splits.py` and saved to `splits.json`, and an existing file is never overwritten. Training and evaluation read the same file, so the test images are known and held out. It splits by patient id rather than by file, and stratifies by hospital and TB label so each part has a similar mix. This dataset has one image per id, so grouping changes nothing today. The file is not tracked in git: the same data and seed recreate it.
+The split is made once by `src/data/splits.py` and saved to `splits.json`, and an existing file is never overwritten. Training and evaluation read the same file, so the test images are known and held out. It splits by patient id rather than by file, and stratifies by hospital and TB label so each part has a similar mix. This dataset has one image per id, so grouping changes nothing today. The file used for the reported results is tracked as `splits.json`, and the same data and seed recreate it.
 
 ## Fixed epoch budget, best checkpoint by validation loss
 

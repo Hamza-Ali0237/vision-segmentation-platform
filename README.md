@@ -17,9 +17,32 @@ Given a frontal chest X-ray, the model predicts which pixels belong to the lungs
 
 ## Results
 
-> **RESULTS PLACEHOLDER.** Numbers will be added from `metrics.json` after training and evaluation have been run on the current code.
+Test split of 71 images. Dice and IoU are means over images, with 95% bootstrap confidence intervals.
 
-Models were trained on a single T4 GPU.
+| Model | Dice [95% CI] | IoU [95% CI] | Parameters | Best epoch |
+|---|---|---|---|---|
+| UNet | 0.9584 [0.9494, 0.9658] | 0.9222 [0.9074, 0.9347] | 31.0 million | 29 of 30 |
+| SegNet | 0.9616 [0.9542, 0.9681] | 0.9275 [0.9147, 0.9389] | 1.7 million | 22 of 30 |
+
+Paired difference on the same images, SegNet minus UNet:
+
+| Metric | Mean difference [95% CI] | Images where SegNet scored higher |
+|---|---|---|
+| Dice | +0.0032 [+0.0011, +0.0060] | 50 of 71 (70%) |
+| IoU | +0.0053 [+0.0021, +0.0095] | 50 of 71 (70%) |
+
+How to read this:
+
+- For practical purposes the two models are about equal here. SegNet is ahead by a small margin. The paired interval does not include zero, but it only reflects which images are in the test set, not how much results change between training runs.
+- Each model is a single run with one seed, so a gap this small could change or reverse with another seed.
+- The SegNet used here is a reduced version, about 18 times smaller than the UNet. Epochs and seed were matched, model capacity was not.
+- UNet reached its best validation loss at epoch 29 of 30, so a longer budget could change its result.
+- The test set is only 71 images from two hospitals, with no external validation.
+- The masks are lung masks, not tuberculosis lesion masks.
+
+Models were trained on a single T4 GPU. Trained weights are not included in this repository for now. To reproduce them, follow the steps below: make the split, train with `train.py`, then score with `evaluate.py`. Expect small differences between runs and hardware.
+
+More detail is in [MODEL_CARD.md](MODEL_CARD.md) and [DECISIONS.md](DECISIONS.md).
 
 ## Dataset
 
@@ -27,9 +50,9 @@ Models were trained on a single T4 GPU.
 
 The original sets are published by the U.S. National Library of Medicine (National Institutes of Health, Bethesda, MD, USA). Montgomery comes from the Montgomery County, Maryland, tuberculosis screening program. Shenzhen comes from Shenzhen No. 3 People's Hospital, China.
 
-NLM released lung masks for the Montgomery set only. The Shenzhen masks in the repack were made by others, and their exact origin has not been verified here.
+NLM released lung masks for the Montgomery set only. [Stirenko et al.](https://arxiv.org/abs/1803.01199) describe Shenzhen lung masks made at Igor Sikorsky Kyiv Polytechnic Institute and released under CC BY-NC-SA 4.0. The repack has the same number of Shenzhen images (566), but its mask files have not been compared with that release.
 
-Licence labels on Kaggle copies of this data do not agree with each other. Check the terms of the original sources before using or redistributing the images, or anything that contains them. NLM asks that the data is not shared outside your research group and that the source is credited.
+Licence labels on Kaggle copies of this data do not agree with each other. Check the terms of the original sources before using or redistributing the images, or anything that contains them. The NLM readme files ask that the data is not shared outside your research group or organisation and that the source is credited.
 
 Please cite:
 
@@ -104,6 +127,15 @@ python evaluate.py --checkpoint outputs/models/best_unet.pth \
 
 Writes `metrics.json` (mean Dice and IoU, 95% bootstrap confidence intervals, per-image values, number of test images), `per_image_metrics.csv`, and overlays for the best, median and worst test images. Metrics are computed per image at the 256x256 model input size with a 0.5 threshold.
 
+To compare two models on the same test images:
+
+```bash
+python compare_models.py --a outputs/eval/unet/per_image_metrics.csv \
+  --b outputs/eval/segnet/per_image_metrics.csv --out outputs/comparison.json
+```
+
+It writes the paired mean difference (b minus a) with a 95% bootstrap interval.
+
 ## Demo
 
 ```bash
@@ -138,7 +170,7 @@ Everything runs on CPU with synthetic data.
 
 ## Limitations
 
-- The test set is small (about 71 images), so confidence intervals are wide.
+- The test set is small (71 images), and each model was trained once.
 - The data comes from two hospitals only. Performance on other scanners, sites or populations is unknown.
 - The masks cover lungs only. The model says nothing about tuberculosis or other findings.
 - Masks for the two sources were made by different people, so annotation style differs between them.
@@ -157,6 +189,7 @@ src/            data loading and splitting, models, loss, metrics, training loop
 training/       base.yaml
 train.py        training entrypoint
 evaluate.py     test set evaluation
+compare_models.py   paired comparison
 hpo.py          Optuna search
 demo/           Gradio demo
 inference/      preprocessing and SageMaker handlers

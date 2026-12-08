@@ -16,7 +16,8 @@ def get_transforms(config, is_train=True):
         # resize first so flip and rotation work on the small image, which is much faster
         spatial_aug = [
             v2.RandomHorizontalFlip(p=0.5),
-            v2.RandomRotation(degrees=rot_limit)
+            # bilinear is for the image, masks are always rotated with nearest
+            v2.RandomRotation(degrees=rot_limit, interpolation=v2.InterpolationMode.BILINEAR)
         ]
 
         train_transforms = v2.Compose([resize] + spatial_aug + to_float)

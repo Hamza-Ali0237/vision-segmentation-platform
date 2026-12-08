@@ -41,6 +41,17 @@ def test_image_and_mask_stay_aligned(config):
     assert flipped == {True, False}, "expected both flipped and unflipped samples"
 
 
+def test_rotation_smooths_image_but_not_mask(config):
+    config["augmentation"]["rotate_limit"] = 30
+    transform = augmented(config)
+    image, mask = make_pair(64, 64)   # already the training size, so only rotation can blend pixels
+    torch.manual_seed(0)
+    out_image, out_mask = transform(image, mask)
+    assert ((out_image > 0) & (out_image < 1)).any()
+    assert set(out_mask.unique().tolist()) == {0, 255}
+    assert ((out_image[0] > 0.5) == (out_mask[0] > 0)).float().mean() > 0.99
+
+
 def test_eval_pipeline_is_plain_resize(config):
     config["augmentation"]["apply"] = True
     reference = v2.Compose([

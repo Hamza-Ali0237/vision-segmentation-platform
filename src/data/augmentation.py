@@ -6,24 +6,23 @@ def get_transforms(config, is_train=True):
     rot_limit = config['augmentation']['rotate_limit']
     apply_aug = config['augmentation']['apply']
 
-    # Base transforms required for both Train and Validation
-    base_transforms = [
-        v2.Resize((img_size, img_size)),
+    resize = v2.Resize((img_size, img_size))
+    to_float = [
         v2.ToImage(), # Modern way to handle tensors
         v2.ToDtype(torch.float32, scale=True)
     ]
 
     if apply_aug and is_train:
-        # Insert spatial augmentations BEFORE converting to tensor
+        # resize first so flip and rotation work on the small image, which is much faster
         spatial_aug = [
             v2.RandomHorizontalFlip(p=0.5),
             v2.RandomRotation(degrees=rot_limit)
         ]
 
-        train_transforms = v2.Compose(spatial_aug + base_transforms)
+        train_transforms = v2.Compose([resize] + spatial_aug + to_float)
     else:
-        train_transforms = v2.Compose(base_transforms)
-    
+        train_transforms = v2.Compose([resize] + to_float)
+
     # Normalization (applies only to the image)
     normalize = v2.Normalize(
         mean=[0.485, 0.456, 0.406], 

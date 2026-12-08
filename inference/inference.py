@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 
 import torch
-import numpy as np
 from PIL import Image
 from torchvision.transforms import v2
 

@@ -4,6 +4,7 @@ import matplotlib
 matplotlib.use("Agg") # no display needed, works inside Docker / SageMaker
 import matplotlib.pyplot as plt
 from pathlib import Path
+from PIL import Image
 
 
 def save_predictions(model, dataloader, device, output_dir, num_samples=8, threshold=0.5):
@@ -36,9 +37,15 @@ def save_predictions(model, dataloader, device, output_dir, num_samples=8, thres
                 img  = np.clip(img * std + mean, 0, 1)
 
                 fig, axes = plt.subplots(1, 3, figsize=(12, 4))
-                axes[0].imshow(img);axes[0].set_title("Image"); axes[0].axis("off")
-                axes[1].imshow(mask, cmap="gray"); axes[1].set_title("Ground Truth"); axes[1].axis("off")
-                axes[2].imshow(pred, cmap="gray"); axes[2].set_title("Prediction"); axes[2].axis("off")
+                axes[0].imshow(img)
+                axes[0].set_title("Image")
+                axes[0].axis("off")
+                axes[1].imshow(mask, cmap="gray")
+                axes[1].set_title("Ground Truth")
+                axes[1].axis("off")
+                axes[2].imshow(pred, cmap="gray")
+                axes[2].set_title("Prediction")
+                axes[2].axis("off")
 
                 out_path = output_dir / f"sample_{count:04d}.png"
                 plt.tight_layout()
@@ -52,3 +59,10 @@ def save_predictions(model, dataloader, device, output_dir, num_samples=8, thres
                 break
 
     return saved_paths
+
+
+def overlay(image: Image.Image, mask: np.ndarray, color=(255, 0, 0), alpha=0.35) -> Image.Image:
+    """Tint the pixels of `image` where the boolean `mask` (same size) is true."""
+    out = np.array(image.convert("RGB"), dtype=np.float32)
+    out[mask] = (1 - alpha) * out[mask] + alpha * np.array(color, dtype=np.float32)
+    return Image.fromarray(out.astype(np.uint8))

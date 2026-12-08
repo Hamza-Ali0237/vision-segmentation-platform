@@ -92,7 +92,7 @@ def main():
     except botocore.exceptions.ClientError:
         pass
 
-    predictor = model.deploy(
+    model.deploy(
         initial_instance_count=1,
         instance_type=instance_type,
         endpoint_name=endpoint_name,
